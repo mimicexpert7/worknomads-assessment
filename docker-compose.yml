@@ -1,0 +1,31 @@
+version: "3.9"
+name: book-portal
+services:
+    api:
+        build: ./backend
+        ports: ["3001:3001"]
+        env_file: ./backend/.env
+        environment:
+            WEB_ORIGIN: http://localhost:3000
+        volumes:
+            - ./backend/prisma:/app/prisma
+            - ./backend/.env:/app/.env
+            - ./backend/dist:/app/dist
+        command: sh -c "pnpm prisma migrate deploy || pnpm prisma migrate dev --name init; node dist/main.js"
+        healthcheck:
+            test: ["CMD", "wget", "-qO-", "http://localhost:3001/api-json"]
+            interval: 15s
+            timeout: 5s
+            retries: 10
+
+    web:
+        build:
+            context: ./frontend
+            args:
+                NEXT_PUBLIC_API_BASE: http://localhost:3001/api/v1
+        ports: ["3000:3000"]
+        environment:
+            NEXT_PUBLIC_API_BASE: http://localhost:3001/api/v1
+        depends_on:
+            api:
+                condition: service_healthy

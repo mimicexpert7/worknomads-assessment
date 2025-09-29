@@ -1,0 +1,96 @@
+generator client {
+    provider = "prisma-client-js"
+}
+
+
+datasource db {
+    provider = "sqlite"
+    url = env("DATABASE_URL")
+}
+
+
+enum Role {
+    ADMIN
+    USER
+}
+
+enum FeedbackStatus {
+    pending
+    approved
+    rejected
+}
+
+
+enum AuditAction {
+    CREATE
+    UPDATE
+    DELETE
+    APPROVE
+    REJECT
+}
+
+
+enum AuditEntity {
+    BOOK
+    FEEDBACK
+    USER
+}
+
+model User {
+id String @id @default(cuid())
+    email String @unique
+    passwordHash String
+    role Role @default(USER)
+    createdAt DateTime @default(now())
+    feedbacks Feedback[]
+    auditLogs AuditLog[] @relation("AuditActor")
+}
+
+
+model Book {
+    id String @id @default(cuid())
+    title String
+    author String
+    isbn String @unique
+    description String?
+    coverUrl String?
+    publishedAt DateTime?
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+    feedbacks Feedback[]
+}
+
+model Feedback {
+    id String @id @default(cuid())
+    bookId String
+    userId String
+    rating Int
+    comment String
+    status FeedbackStatus @default(pending)
+    createdAt DateTime @default(now())
+
+
+    book Book @relation(fields: [bookId], references: [id], onDelete: Cascade)
+    user User @relation(fields: [userId], references: [id])
+
+
+    @@unique([bookId, userId])
+}
+
+
+model AuditLog {
+    id String @id @default(cuid())
+    actorId String
+    entity AuditEntity
+    entityId String
+    action AuditAction
+    before Json?
+    after Json?
+    createdAt DateTime @default(now())
+
+
+    actor User @relation("AuditActor", fields: [actorId], references: [id])
+
+
+    @@index([entity, entityId])
+}
